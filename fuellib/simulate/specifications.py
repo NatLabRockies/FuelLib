@@ -99,9 +99,9 @@ class Specification:
     """Alternative options of each group.
 
     Each option is a tuple of requirement names; the first name is the requirement
-    itself and the remaining names are qualifiers. An option with qualifiers applies
-    when all of its qualifiers fail their limits; otherwise the option without
-    qualifiers applies.
+    itself and the remaining names are qualifiers. A fuel meets the group if all
+    requirements of any option pass. The first option that passes applies, or the
+    first option if none pass.
     """
 
 
@@ -394,17 +394,17 @@ def _inapplicable(
     """
     inapplicable: set[str] = set()
     for options in either_or.values():
-        triggered = [
-            i
-            for i, option in enumerate(options)
-            if option[1:]
-            and all(
-                row.status == "FAIL" for name in option[1:] for row in results[name]
-            )
-        ]
-        fallback = [i for i, option in enumerate(options) if len(option) == 1]
-        chosen = next(iter(triggered + fallback), None)
-        if chosen is not None:
+        chosen = next(
+            (
+                i
+                for i, option in enumerate(options)
+                if all(
+                    row.status != "FAIL" for name in option for row in results[name]
+                )
+            ),
+            0,
+        )
+        if options:
             inapplicable.update(
                 name for i, names in enumerate(options) if i != chosen for name in names
             )
