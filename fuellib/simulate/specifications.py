@@ -68,42 +68,41 @@ _KNOWN_PROPERTIES = MIXTURE_PROPERTIES.keys() | DISTILLATION_PROPERTIES.keys()
 class Requirement:
     """One requirement of a fuel specification, with one entry per temperature or row.
 
-    Attributes:
-        name: Name of the requirement, such as "Smoke Point (1)".
-        property_name: Property evaluated for the requirement, such as "Smoke Point".
-        units: Units of the limits and of the estimated value.
-        min_value: Lower limits, one per entry.
-        max_value: Upper limits, one per entry.
-        value: Reference values, one per entry.
-        at_temperature: Temperatures of the entries.
+    The limits and temperatures are arrays with one value per entry.
     """
 
     name: str
+    """Name of the requirement, such as "Smoke Point (1)"."""
     property_name: str
+    """Property evaluated for the requirement, such as "Smoke Point"."""
     units: str
+    """Units of the limits and of the estimated value."""
     min_value: types.Quantity1D | None = None
+    """Lower limits, one per entry."""
     max_value: types.Quantity1D | None = None
+    """Upper limits, one per entry."""
     value: types.Quantity1D | None = None
+    """Reference values, one per entry."""
     at_temperature: types.Quantity1D | None = None
+    """Temperatures of the entries."""
 
 
 @dataclass(frozen=True)
 class Specification:
-    """Requirements of a fuel specification.
-
-    Attributes:
-        name: Name of the specification.
-        requirements: Requirements by name, in the order of the specification.
-        either_or: Alternative options of each group. Each option is a tuple of
-            requirement names; the first name is the requirement itself and the
-            remaining names are qualifiers. An option with qualifiers applies when
-            all of its qualifiers fail their limits; otherwise the option without
-            qualifiers applies.
-    """
+    """Requirements of a fuel specification."""
 
     name: str
+    """Name of the specification."""
     requirements: dict[str, Requirement]
+    """Requirements by name, in the order of the specification."""
     either_or: dict[str, tuple[tuple[str, ...], ...]]
+    """Alternative options of each group.
+
+    Each option is a tuple of requirement names; the first name is the requirement
+    itself and the remaining names are qualifiers. An option with qualifiers applies
+    when all of its qualifiers fail their limits; otherwise the option without
+    qualifiers applies.
+    """
 
 
 @dataclass(frozen=True)
