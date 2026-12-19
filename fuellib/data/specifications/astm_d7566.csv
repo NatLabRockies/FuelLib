@@ -1,0 +1,18 @@
+Property,Min,Max,Value,Units,Temp,Temp_Units,Group,Option,Source
+Density,775,840,,kg/m^3,15,celsius,,,ASTM D7566
+Flash Point,38,,,celsius,,,,,ASTM D7566
+Freezing Point,,-40,,celsius,,,,,ASTM D7566
+Viscosity,,8.0,,mm^2/s,-20,celsius,,,ASTM D7566
+Viscosity,,12.0,,mm^2/s,-40,celsius,,,ASTM D7566
+YSI,,,129.49,dimensionless,,,,,
+Heat of Combustion,42.8,,,MJ/kg,,,,,ASTM D7566
+DCN,,,48.8,dimensionless,,,,,Edwards 2020 (Table 17 best case)
+Smoke Point,25,,,mm,,,Smoke Point,1,ASTM D7566
+Smoke Point,18,,,mm,,,Smoke Point,2,ASTM D7566
+Naphthalenes,,3.0,,percent,,,Smoke Point,2,ASTM D7566
+Dist. T10,,205,,celsius,,,,,ASTM D7566
+Dist. T50,,,,celsius,,,,,
+Dist. T90,,,,celsius,,,,,
+Dist. FBP,,300,,celsius,,,,,ASTM D7566
+Dist. T50 - T10,15,,,delta_degC,,,,,ASTM D7566
+Dist. T90 - T10,40,,,delta_degC,,,,,ASTM D7566

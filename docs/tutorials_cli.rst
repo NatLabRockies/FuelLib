@@ -135,17 +135,17 @@ measured data for the simulated test (``Distillation`` rows for
     fl simulate distillation -f heptane_decane                   # Show the plot
     fl simulate distillation -f heptane_decane -o d86.png        # Export the plot
     fl simulate distillation -f posf10264 posf10325 posf10289    # Compare fuels
-    fl simulate distillation -f my-fuel -dir custom_fuels --no-use-ref-props
+    fl simulate distillation -f my-fuel -dir custom_fuels -r false
 
 Options:
 
 - ``--model``: distillation curve model. ``greenfield`` (default) is the
   ASTM D86 distillation curve model of Greenfield et al. (see :doc:`simulation_distillation`).
-- ``-f``/``--fuel_names``: name(s) of the fuel(s), space-separated (required).
-- ``-dir``/``--fuel_data_dir``: directory where fuel data files are located
+- ``-f``/``--fuel-names``: name(s) of the fuel(s), space-separated (required).
+- ``-dir``/``--fuel-data-dir``: directory where fuel data files are located
   (default: ``fuellib/data``). Applies to all fuels.
-- ``-r``/``--use-ref-props``, ``--no-use-ref-props``: whether to use reference
-  compound properties (default: use them).
+- ``-r``/``--use-ref-props`` ``{true,false}``: whether to use reference
+  compound properties (default: ``true``).
 - ``-o``/``--output``: file to export the plot to. Without it, the plot is shown.
 
 Export for CFD

@@ -7,6 +7,19 @@ release workflow to parse release entries in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** the long options of `fl simulate distillation` are renamed from `--fuel_names` and `--fuel_data_dir` to `--fuel-names` and `--fuel-data-dir`, consistent with the other `fl` commands. The short options `-f` and `-dir` are unchanged.
+- **Breaking:** `-r/--use-ref-props` of `fl simulate distillation` takes a `true` or `false` value (default: `true`) instead of the `--use-ref-props`/`--no-use-ref-props` flags.
+- The fuel selection arguments (`-f/--fuel-name`, `-f/--fuel-names`, `-dir/--fuel-data-dir`, and `-r/--use-ref-props`) are defined once in `fuellib.cli._arguments` and shared by the `fl` subcommands as parent parsers.
+
+### Added
+- `fuellib.simulate.specifications` estimates fuel specification properties, such as ASTM D7566, for one or more fuels with the default correlations of the `Fuel` class:
+  - `evaluate_specification(fuels, specification="astm_d7566", options=None)` returns a table with the limits of each requirement, the estimate of each fuel, and its PASS/FAIL status. `options` overrides the correlation keyword arguments by property (e.g. `{"Viscosity": {...}}`) or the D86 simulation (`{"Distillation": {...}}`), and unknown keys or options raise a `ValueError`.
+  - `load_specification` loads a built-in specification by name or a custom specification CSV file, and `available_specifications` lists the built-in specifications.
+  - Either-or requirements are resolved per fuel. For ASTM D7566, Smoke Point (2) and its Naphthalenes limit apply when the naphthalenes content exceeds its maximum; otherwise Smoke Point (1) applies.
+- The ASTM D7566 specification is included as package data in `fuellib/data/specifications/astm_d7566.csv`.
+- `fl simulate specs` prints the specification estimates of one or more fuels, one table per fuel. `-s/--specification` selects a built-in specification or a CSV file (default: `astm_d7566`), `-d/--distillation false` skips the simulated D86 distillation and its requirements, `-l/--limits false` and `-p/--pass-fail false` hide the limit and status columns, and `-o/--output` exports the estimates of all fuels to a CSV file.
+
 ## [4.0.1] - 2026-11-24
 
 ### Changed

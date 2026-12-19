@@ -11,6 +11,8 @@ import warnings
 
 import fuellib as fl
 
+from . import _arguments
+
 try:
     import yaml
 
@@ -147,14 +149,16 @@ def add_parser(commands: "argparse._SubParsersAction") -> None:
     )
 
     description = "List all available fuels in the FuelLib library."
-    parser = resources.add_parser("fuels", help=description, description=description)
-    parser.add_argument(
-        "-dir",
-        "--fuel-data-dir",
-        default=None,
-        metavar="PATH",
-        help="Directory containing fuel data (with gc_data/ and, optionally, fuel_metadata.yaml). "
-        "If not specified, uses embedded FuelLib data.",
+    parser = resources.add_parser(
+        "fuels",
+        help=description,
+        description=description,
+        parents=[
+            _arguments.fuel_data_dir(
+                "Directory containing fuel data (with gc_data/ and, optionally, "
+                "fuel_metadata.yaml). If not specified, uses embedded FuelLib data."
+            )
+        ],
     )
     parser.add_argument(
         "-v",
