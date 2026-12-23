@@ -7,6 +7,8 @@ release workflow to parse release entries in this file.
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-11-23
+
 ### Changed
 - **Breaking:** the long options of `fl simulate distillation` are renamed from `--fuel_names` and `--fuel_data_dir` to `--fuel-names` and `--fuel-data-dir`, consistent with the other `fl` commands. The short options `-f` and `-dir` are unchanged.
 - **Breaking:** `-r/--use-ref-props` of `fl simulate distillation` takes a `true` or `false` value (default: `true`) instead of the `--use-ref-props`/`--no-use-ref-props` flags.
