@@ -10,6 +10,7 @@ import pandas as pd
 
 from fuellib.cli.simulate.specs import _without_distillation
 from fuellib.fuel.components import MissingReferenceError
+from fuellib.simulate.distillation.greenfield import D86Result
 from fuellib.simulate.specifications import (
     Requirement,
     Specification,
@@ -152,9 +153,15 @@ class LimitsTestCase(unittest.TestCase):
         self.assertEqual(df["f Status"].tolist(), ["N/A"])
 
     def test_final_boiling_point_without_recovery_is_unavailable(self):
-        d86 = SimpleNamespace(
+        warm_up = Units.Quantity([293.15, 293.15], "K")
+        d86 = D86Result(
+            time=Units.Quantity([0.0, 1.0], "s"),
             volume_recovered=Units.Quantity([0.0, 0.0], "dimensionless"),
-            T_vapor=Units.Quantity([293.15, 293.15], "K"),
+            T_vapor=warm_up,
+            T_liquid=warm_up,
+            T_condenser=warm_up,
+            heat_input=Units.Quantity([100.0, 100.0], "W"),
+            liquid_mole_fractions=Units.Quantity(np.ones((2, 1)), "dimensionless"),
         )
         with self.assertRaises(_UnavailableEstimateError):
             _final_boiling_point(d86)
