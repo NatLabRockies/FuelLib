@@ -79,13 +79,30 @@ def _recovered_temperature(
     return d86.temperature_at(fraction)
 
 
+def _final_boiling_point(d86: greenfield.D86Result) -> types.Quantity0D:
+    """Get the D86 final boiling point.
+
+    Args:
+        d86: Distillation result of the fuel.
+
+    Returns:
+        Highest vapor temperature of the simulation.
+
+    Raises:
+        _UnavailableEstimateError: If the simulation recovered no fuel.
+    """
+    if not np.nanmax(d86.volume_recovered.to("dimensionless").magnitude) > 0:
+        raise _UnavailableEstimateError("The simulated distillation recovered no fuel.")
+    return d86.T_vapor.to("K").max()
+
+
 DISTILLATION_PROPERTIES: dict[
     str, Callable[[greenfield.D86Result], types.Quantity0D]
 ] = {
     "Dist. T10": lambda d86: _recovered_temperature(d86, 0.10),
     "Dist. T50": lambda d86: _recovered_temperature(d86, 0.50),
     "Dist. T90": lambda d86: _recovered_temperature(d86, 0.90),
-    "Dist. FBP": lambda d86: d86.T_vapor.to("K").max(),
+    "Dist. FBP": _final_boiling_point,
     "Dist. T50 - T10": lambda d86: (
         _recovered_temperature(d86, 0.50) - _recovered_temperature(d86, 0.10)
     ),
@@ -239,13 +256,14 @@ def evaluate_specification(
         "Temperature (C)", "Min", "Max", and "Value" columns hold the limits, and
         each fuel has a column with its estimate and a "<fuel> Status" column with
         "PASS" or "FAIL". An estimate that is unavailable for a fuel, because
-        reference data are missing or the simulated distillation stopped before
-        the recovered volume, is NaN with the status "N/A".
+        reference data are missing, the simulated distillation stopped before
+        the recovered volume, or the correlation has no finite solution, is NaN
+        with the status "N/A".
 
     Raises:
         ValueError: If no fuels are given, fuel names repeat or collide with the
-            output columns, a requirement is malformed, or `options` contains an
-            unknown key or option.
+            output columns, a requirement or either-or group is malformed, or
+            `options` contains an unknown key or option.
     """
     fuel_list = [fuels] if not isinstance(fuels, Sequence) else list(fuels)
     if not fuel_list:
@@ -261,6 +279,7 @@ def evaluate_specification(
     spec = load_specification(specification)
     for requirement in spec.requirements.values():
         _validate_requirement(requirement)
+    _validate_either_or(spec)
     normalized = _normalize_options(options)
     limits = {name: _limits(req) for name, req in spec.requirements.items()}
 
@@ -282,9 +301,9 @@ def _read_specification(path: Path) -> Specification:
 
     Raises:
         ValueError: If the file is missing columns, a row is missing its property,
-            or a requirement is malformed.
+            a row has only one of Group and Option, or a requirement is malformed.
     """
-    df = pd.read_csv(path, dtype={"Option": str})
+    df = pd.read_csv(path, dtype={"Group": str, "Option": str})
     missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
     if missing:
         raise ValueError(f"Specification {path} is missing columns: {missing}.")
@@ -292,6 +311,13 @@ def _read_specification(path: Path) -> Specification:
     blank = [index + 2 for index in df.index[df["Property"].isna()]]
     if blank:
         raise ValueError(f"Specification {path} lines {blank} are missing Property.")
+    half = df["Group"].isna() != df["Option"].isna()
+    if half.any():
+        lines = [index + 2 for index in df.index[half]]
+        raise ValueError(
+            f"Specification {path} lines {lines} need both Group and Option, "
+            "or neither."
+        )
 
     df["Requirement"] = [
         prop if pd.isna(option) else f"{prop} ({option})"
@@ -413,6 +439,26 @@ def _validate_requirement(requirement: Requirement, where: str = "") -> None:
             )
 
 
+def _validate_either_or(spec: Specification) -> None:
+    """Check that the either-or groups of a specification can be evaluated.
+
+    Args:
+        spec: Specification to check.
+
+    Raises:
+        ValueError: If an option is empty or refers to an unknown requirement.
+    """
+    for group, options in spec.either_or.items():
+        for option in options:
+            if not option:
+                raise ValueError(f"Group {group!r} has an empty option.")
+            unknown = [name for name in option if name not in spec.requirements]
+            if unknown:
+                raise ValueError(
+                    f"Group {group!r} refers to unknown requirements {unknown}."
+                )
+
+
 def _entry(quantity: types.Quantity1D | None, index: int) -> types.Quantity0D | None:
     """Select one entry of a limit.
 
@@ -476,8 +522,8 @@ def _evaluate(
         predict: Predictor of the requirement's property at a temperature.
 
     Returns:
-        One evaluated row per entry of the requirement. Unavailable estimates are
-        NaN with the status "N/A".
+        One evaluated row per entry of the requirement. Unavailable or non-finite
+        estimates are NaN with the status "N/A".
     """
     rows = []
     for entry in limits:
@@ -488,6 +534,9 @@ def _evaluate(
             rows.append(_Row(np.nan, "N/A"))
             continue
         predicted = float(np.squeeze(estimate.to(requirement.units).magnitude))
+        if not np.isfinite(predicted):
+            rows.append(_Row(np.nan, "N/A"))
+            continue
         status = None
         if entry.bounded:
             passed = (entry.minimum is None or predicted >= entry.minimum) and (

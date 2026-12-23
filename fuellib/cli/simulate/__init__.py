@@ -4,8 +4,8 @@ import argparse
 
 from . import distillation, specs
 
-_TESTS = (distillation, specs)
-"""Modules that register a ``simulate`` subcommand with ``add_parser(tests)``."""
+_SIMULATIONS = (distillation, specs)
+"""Modules that register a ``simulate`` subcommand with ``add_parser(simulations)``."""
 
 
 def add_parser(commands: "argparse._SubParsersAction") -> None:
@@ -14,10 +14,12 @@ def add_parser(commands: "argparse._SubParsersAction") -> None:
     Args:
         commands: Subparsers action of the ``fl`` command.
     """
-    description = "Simulate a fuel test and plot the results."
+    description = "Simulate fuel tests and estimate fuel specification properties."
     simulate = commands.add_parser(
         "simulate", help=description, description=description
     )
-    tests = simulate.add_subparsers(dest="test", metavar="TEST", required=True)
-    for module in _TESTS:
-        module.add_parser(tests)
+    simulations = simulate.add_subparsers(
+        dest="simulation", metavar="SIMULATION", required=True
+    )
+    for module in _SIMULATIONS:
+        module.add_parser(simulations)

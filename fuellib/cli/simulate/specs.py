@@ -17,14 +17,14 @@ from .. import _arguments
 from . import _fuels
 
 
-def add_parser(tests: "argparse._SubParsersAction") -> None:
+def add_parser(simulations: "argparse._SubParsersAction") -> None:
     """Add the ``simulate specs`` command.
 
     Args:
-        tests: Subparsers action of the ``simulate`` command.
+        simulations: Subparsers action of the ``simulate`` command.
     """
     description = "Estimate the fuel specification properties of fuels."
-    parser = tests.add_parser(
+    parser = simulations.add_parser(
         "specs",
         help=description,
         description=description,

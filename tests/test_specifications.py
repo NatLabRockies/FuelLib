@@ -13,6 +13,8 @@ from fuellib.fuel.components import MissingReferenceError
 from fuellib.simulate.specifications import (
     Requirement,
     Specification,
+    _final_boiling_point,
+    _UnavailableEstimateError,
     evaluate_specification,
     load_specification,
 )
@@ -142,6 +144,21 @@ class LimitsTestCase(unittest.TestCase):
         self.assertTrue(np.isnan(df["f"].iloc[0]))
         self.assertEqual(df["f Status"].tolist(), ["N/A", "PASS"])
 
+    def test_non_finite_estimate_is_na(self):
+        path = _write_csv(self, HEADER + "Freezing Point,,-40,,celsius,,,,\n")
+        fuel = _fuel("f", t_freeze=Units.Quantity(-np.inf, "K"))
+        df = evaluate_specification([fuel], path)
+        self.assertTrue(np.isnan(df["f"].iloc[0]))
+        self.assertEqual(df["f Status"].tolist(), ["N/A"])
+
+    def test_final_boiling_point_without_recovery_is_unavailable(self):
+        d86 = SimpleNamespace(
+            volume_recovered=Units.Quantity([0.0, 0.0], "dimensionless"),
+            T_vapor=Units.Quantity([293.15, 293.15], "K"),
+        )
+        with self.assertRaises(_UnavailableEstimateError):
+            _final_boiling_point(d86)
+
 
 class ValidationTestCase(unittest.TestCase):
     def _assert_rejected(self, text, message):
@@ -168,6 +185,34 @@ class ValidationTestCase(unittest.TestCase):
             "Smoke Point,25,,,mm,,,G1,1\nSmoke Point,18,,,mm,,,G2,1\n",
             "more than one group",
         )
+
+    def test_group_without_option(self):
+        for row in ("Smoke Point,25,,,mm,,,G,\n", "Smoke Point,25,,,mm,,,,1\n"):
+            with self.subTest(row=row):
+                self._assert_rejected(row, "need both Group and Option")
+
+    def test_groups_are_strings(self):
+        spec = load_specification(
+            _write_csv(
+                self,
+                HEADER + "Smoke Point,25,,,mm,,,01,1\nSmoke Point,18,,,mm,,,1,2\n",
+            )
+        )
+        self.assertEqual(
+            spec.either_or,
+            {"01": (("Smoke Point (1)",),), "1": (("Smoke Point (2)",),)},
+        )
+
+    def test_malformed_either_or(self):
+        spec = _smoke_point_spec()
+        for options, message in (
+            (((), ("Smoke Point (1)",)), "empty option"),
+            ((("Smoke Point (3)",),), "unknown requirements"),
+        ):
+            with self.subTest(options=options):
+                malformed = replace(spec, either_or={"g": options})
+                with self.assertRaisesRegex(ValueError, message):
+                    evaluate_specification([_fuel("f")], malformed)
 
     def test_fuel_names_collide_with_columns(self):
         spec = _smoke_point_spec()

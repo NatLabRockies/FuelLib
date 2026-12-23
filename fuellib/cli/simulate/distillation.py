@@ -34,14 +34,14 @@ DISTILLATION_MODELS: dict[str, Callable[[list[Fuel], bool], Figure]] = {
 """Distillation curve models available from the command line, by name."""
 
 
-def add_parser(tests: "argparse._SubParsersAction") -> None:
+def add_parser(simulations: "argparse._SubParsersAction") -> None:
     """Add the ``simulate distillation`` command.
 
     Args:
-        tests: Subparsers action of the ``simulate`` command.
+        simulations: Subparsers action of the ``simulate`` command.
     """
     description = "Simulate the ASTM D86 distillation curve of fuels."
-    parser = tests.add_parser(
+    parser = simulations.add_parser(
         "distillation",
         help=description,
         description=description,

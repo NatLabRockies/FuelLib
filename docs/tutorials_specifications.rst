@@ -3,7 +3,9 @@ ASTM D7566 Specifications
 
 ``fl simulate specs`` estimates the ASTM D7566 properties of one or more fuels with
 the default correlations of :class:`~fuellib.fuel.core.Fuel` and checks them against
-the specification limits:
+the specification limits. The bundled ``astm_d7566`` profile covers only the
+properties FuelLib can estimate, so PASS/FAIL is reported per property and does
+not determine whether a fuel meets the full standard:
 
 .. code-block:: bash
 
