@@ -1,0 +1,6 @@
+load\_specification
+===================
+
+.. currentmodule:: fuellib.simulate.specifications
+
+.. autofunction:: load_specification

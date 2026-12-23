@@ -1,0 +1,6 @@
+MissingReferenceError
+=====================
+
+.. currentmodule:: fuellib.fuel.components
+
+.. autoexception:: MissingReferenceError
