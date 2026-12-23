@@ -19,6 +19,10 @@ if TYPE_CHECKING:
     from .core import Fuel
 
 
+class MissingReferenceError(ValueError):
+    """Reference values of a reference-only property are missing."""
+
+
 class Components:
     """Class representing fuel components."""
 
@@ -137,14 +141,14 @@ class Components:
         """Yield Sooting Index (YSI) of the fuel components (dimensionless).
 
         Raises:
-            ValueError: If any reference values for YSI are missing.
+            MissingReferenceError: If any reference values for YSI are missing.
         """  # ruff: ignore[property-docstring-starts-with-verb]
         refs = self._get_ref_values("YSI", "")
         missing = np.isnan(refs.magnitude)
         if missing.any():
             names = self._missing_names(missing)
             msg = f"Missing Yield Sooting Index (YSI) reference values for: {names}."
-            raise ValueError(msg)
+            raise MissingReferenceError(msg)
         return refs
 
     @cached_property
@@ -152,14 +156,14 @@ class Components:
         """Derived cetane number (DCN) of the fuel components (dimensionless).
 
         Raises:
-            ValueError: If any reference values for DCN are missing.
+            MissingReferenceError: If any reference values for DCN are missing.
         """
         refs = self._get_ref_values("DCN", "")
         missing = np.isnan(refs.magnitude)
         if missing.any():
             names = self._missing_names(missing)
             msg = f"Missing Derived Cetane Number (DCN) reference values for: {names}."
-            raise ValueError(msg)
+            raise MissingReferenceError(msg)
         return refs
 
     # -------------------------------------------------------------------------

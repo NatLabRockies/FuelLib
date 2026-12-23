@@ -7,24 +7,12 @@ import fuellib as fl
 
 from ..exporters.converge import FUELDATA_DIR, export_converge
 from ..exporters.pele import export_pele
+from . import _arguments
 
 
-def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add the arguments shared by all exporters."""
-    parser.add_argument(
-        "-f",
-        "--fuel-name",
-        required=True,
-        metavar="NAME",
-        help="Name of the fuel (mandatory).",
-    )
-    parser.add_argument(
-        "-dir",
-        "--fuel-data-dir",
-        default=FUELDATA_DIR,
-        metavar="PATH",
-        help="Directory where fuel data files are located (optional, default: fuellib/data).",
-    )
+def _common_arguments() -> list[argparse.ArgumentParser]:
+    """Create the parent parsers of the arguments shared by all exporters."""
+    parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument(
         "-o",
         "--export-dir",
@@ -32,6 +20,7 @@ def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="PATH",
         help="Directory to export the properties (optional, default: current working directory).",
     )
+    return [_arguments.fuel_name(), _arguments.fuel_data_dir(), parser]
 
 
 def _converge(args: argparse.Namespace) -> None:
@@ -45,7 +34,7 @@ def _converge(args: argparse.Namespace) -> None:
     print(f"    Maximum temperature: {args.temp_max} K")
     print(f"    Temperature step size: {args.temp_step} K")
     print(f"    Export directory: {args.export_dir}")
-    print(f"    Fuel data directory: {args.fuel_data_dir}")
+    print(f"    Fuel data directory: {args.fuel_data_dir or FUELDATA_DIR}")
 
     fuel = fl.Fuel(args.fuel_name, data_dir=args.fuel_data_dir)
     export_converge(
@@ -74,7 +63,7 @@ def _pele(args: argparse.Namespace) -> None:
         print(f"    Antoine coefficients: {args.psat_antoine}")
     print(f"    Export mixture properties: {args.export_mix}")
     print(f"    Export directory: {args.export_dir}")
-    print(f"    Fuel data directory: {args.fuel_data_dir}")
+    print(f"    Fuel data directory: {args.fuel_data_dir or FUELDATA_DIR}")
 
     fuel = fl.Fuel(args.fuel_name, data_dir=args.fuel_data_dir)
     if dep_fuel_names is None and not args.export_mix:
@@ -113,8 +102,12 @@ def add_parser(commands: "argparse._SubParsersAction") -> None:
     targets = export.add_subparsers(dest="target", metavar="TARGET", required=True)
 
     description = "Export mixture fuel properties for CONVERGE simulations."
-    parser = targets.add_parser("converge", help=description, description=description)
-    _add_common_arguments(parser)
+    parser = targets.add_parser(
+        "converge",
+        help=description,
+        description=description,
+        parents=_common_arguments(),
+    )
     parser.add_argument(
         "-t",
         "--temp-min",
@@ -148,8 +141,12 @@ def add_parser(commands: "argparse._SubParsersAction") -> None:
     parser.set_defaults(func=_converge)
 
     description = "Export fuel properties for PelePhysics simulations."
-    parser = targets.add_parser("pele", help=description, description=description)
-    _add_common_arguments(parser)
+    parser = targets.add_parser(
+        "pele",
+        help=description,
+        description=description,
+        parents=_common_arguments(),
+    )
     parser.add_argument(
         "-u",
         "--units",

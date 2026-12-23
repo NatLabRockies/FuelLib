@@ -6,27 +6,17 @@ The plotting functions are in :mod:`fuellib.utils.plotting`.
 import argparse
 
 from ..utils.plotting import plot_composition, plot_mixture_properties
+from . import _arguments
 
 
 def _add_comp_parser(plots: "argparse._SubParsersAction") -> None:
     """Add the ``plot comp`` command."""
     description = "Plot fuel composition by compound and chemical family."
-    parser = plots.add_parser("comp", help=description, description=description)
-
-    # Fuel name (required)
-    parser.add_argument(
-        "-f",
-        "--fuel-name",
-        required=True,
-        metavar="NAME",
-        help="Name of the fuel to plot (required).",
-    )
-    parser.add_argument(
-        "-dir",
-        "--fuel-data-dir",
-        default=None,
-        metavar="PATH",
-        help="Directory where fuel data files are located (optional).",
+    parser = plots.add_parser(
+        "comp",
+        help=description,
+        description=description,
+        parents=[_arguments.fuel_name(), _arguments.fuel_data_dir()],
     )
     parser.add_argument(
         "-o",
@@ -75,15 +65,11 @@ def _comp(args: argparse.Namespace) -> None:
 def _add_props_parser(plots: "argparse._SubParsersAction") -> None:
     """Add the ``plot props`` command."""
     description = "Plot mixture properties over temperature range for fuel(s)."
-    parser = plots.add_parser("props", help=description, description=description)
-
-    parser.add_argument(
-        "-f",
-        "--fuel-names",
-        required=True,
-        nargs="+",
-        metavar="NAME",
-        help="Name(s) of fuel(s) to plot (required, space-separated for multiple).",
+    parser = plots.add_parser(
+        "props",
+        help=description,
+        description=description,
+        parents=[_arguments.fuel_names(), _arguments.fuel_data_dir()],
     )
     parser.add_argument(
         "-p",
@@ -92,13 +78,6 @@ def _add_props_parser(plots: "argparse._SubParsersAction") -> None:
         default=None,
         metavar="PROP",
         help="Properties to plot (optional). Options: Density, Viscosity, VaporPressure, SurfaceTension, ThermalConductivity",
-    )
-    parser.add_argument(
-        "-dir",
-        "--fuel-data-dir",
-        default=None,
-        metavar="PATH",
-        help="Directory where fuel data files are located (optional).",
     )
     parser.add_argument(
         "-o",

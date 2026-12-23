@@ -1,4 +1,4 @@
-"""Command-line simulations of fuel tests."""
+"""The ``fl simulate distillation`` command: simulate D86 distillation curves."""
 
 import argparse
 from collections.abc import Callable
@@ -9,6 +9,8 @@ from matplotlib.figure import Figure
 
 from fuellib.fuel import Fuel
 from fuellib.utils import plotting
+
+from . import _fuels
 
 
 def _d86_greenfield(fuels: list[Fuel], air_cstr: bool) -> Figure:
@@ -32,50 +34,25 @@ DISTILLATION_MODELS: dict[str, Callable[[list[Fuel], bool], Figure]] = {
 """Distillation curve models available from the command line, by name."""
 
 
-def add_parser(commands: "argparse._SubParsersAction") -> None:
-    """Add the ``simulate`` command and its subcommands.
+def add_parser(simulations: "argparse._SubParsersAction") -> None:
+    """Add the ``simulate distillation`` command.
 
     Args:
-        commands: Subparsers action of the ``fl`` command.
+        simulations: Subparsers action of the ``simulate`` command.
     """
-    description = "Simulate a fuel test and plot the results."
-    simulate = commands.add_parser(
-        "simulate", help=description, description=description
-    )
-    tests = simulate.add_subparsers(dest="test", metavar="TEST", required=True)
-
     description = "Simulate the ASTM D86 distillation curve of fuels."
-    parser = tests.add_parser("distillation", help=description, description=description)
+    parser = simulations.add_parser(
+        "distillation",
+        help=description,
+        description=description,
+        parents=_fuels.parents(),
+    )
     parser.add_argument(
         "--model",
         default="greenfield",
         type=str.casefold,
         choices=DISTILLATION_MODELS,
         help="Distillation curve model (default: greenfield).",
-    )
-    parser.add_argument(
-        "-f",
-        "--fuel_names",
-        required=True,
-        nargs="+",
-        metavar="NAME",
-        help="Name(s) of the fuel(s) (required, space-separated for multiple).",
-    )
-    parser.add_argument(
-        "-dir",
-        "--fuel_data_dir",
-        default=None,
-        type=Path,
-        metavar="PATH",
-        help="Directory where fuel data files are located (default: fuellib/data).",
-    )
-    parser.add_argument(
-        "-r",
-        "--use-ref-props",
-        dest="use_ref_props",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Use reference compound properties (default: True).",
     )
     parser.add_argument(
         "--air-cstr",
@@ -92,19 +69,12 @@ def add_parser(commands: "argparse._SubParsersAction") -> None:
         metavar="FILE",
         help="File to export the plot to (default: show the plot).",
     )
-    parser.set_defaults(func=_distillation)
+    parser.set_defaults(func=_run)
 
 
-def _distillation(args: argparse.Namespace) -> None:
+def _run(args: argparse.Namespace) -> None:
     """Simulate the distillation curves of fuels and export or show the plot."""
-    fuels = [
-        Fuel(
-            name,
-            data_dir=args.fuel_data_dir,
-            use_ref_props=args.use_ref_props,
-        )
-        for name in args.fuel_names
-    ]
+    fuels = _fuels.load(args)
     fig = DISTILLATION_MODELS[args.model](fuels, args.air_cstr)
 
     if args.output is None:
