@@ -1047,9 +1047,13 @@ def distill(
         Time histories of the simulated D86 test.
 
     Raises:
-        ValueError: If the fuel boils below room temperature.
+        ValueError: If `max_time_step` is not finite and positive, or the fuel boils
+            below room temperature.
         RuntimeError: If the simulation fails to reach the end condition.
     """
+    dt_max = max_time_step.to("s").magnitude
+    if not np.isfinite(dt_max) or dt_max <= 0:
+        raise ValueError(f"max_time_step must be finite and positive, got {dt_max} s.")
     Yi = Yi if Yi is not None else fuel.y0
     app = apparatus if apparatus is not None else D86Apparatus()
     # Extract apparatus/simulation parameters and convert to SI units.
@@ -1061,7 +1065,6 @@ def distill(
     Cp_cylinder = app.cylinder_heat_capacity.to("J/K").magnitude
     rate_min = app.collection_rate_min.to("m^3/s").magnitude
     rate_max = app.collection_rate_max.to("m^3/s").magnitude
-    dt_max = max_time_step.to("s").magnitude
 
     # Initialize the thermodynamic model for the fuel at the given pressure.
     thermo = Thermo(fuel, P, ideal_solution=ideal_solution, ideal_vapor=ideal_vapor)

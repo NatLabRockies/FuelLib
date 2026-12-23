@@ -232,18 +232,31 @@ def _without_distillation(specification: Specification) -> Specification:
         specification: Specification to filter.
 
     Returns:
-        The specification without its distillation requirements, and without the
-        alternative options that refer to them.
+        The specification without its distillation requirements. Options that
+        refer to a distillation requirement are removed with all of their
+        requirements, and the complete options stay grouped.
     """
     requirements = {
         name: requirement
         for name, requirement in specification.requirements.items()
         if requirement.property_name not in DISTILLATION_PROPERTIES
     }
-    either_or = {
-        group: options
-        for group, options in specification.either_or.items()
-        if all(name in requirements for option in options for name in option)
+    either_or = {}
+    incomplete = set()
+    for group, options in specification.either_or.items():
+        complete = []
+        for option in options:
+            if all(name in requirements for name in option):
+                complete.append(option)
+            else:
+                incomplete.update(option)
+        if complete:
+            either_or[group] = tuple(complete)
+    kept = {name for options in either_or.values() for o in options for name in o}
+    requirements = {
+        name: requirement
+        for name, requirement in requirements.items()
+        if name not in incomplete or name in kept
     }
     return replace(specification, requirements=requirements, either_or=either_or)
 
@@ -284,7 +297,7 @@ def _fuel_table(
     Returns:
         Table of the applicable requirements of the fuel.
     """
-    rows = df[df[fuel_name].notna()]
+    rows = df[df[fuel_name].notna() | df[f"{fuel_name} Status"].notna()]
     table = pd.DataFrame({
         "Property": [
             f"  {name}" if name in qualifiers else name for name in rows["Property"]

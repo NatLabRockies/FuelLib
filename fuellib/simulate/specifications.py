@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from ..data import DEFAULT_DATA_DIR
+from ..fuel.components import MissingReferenceError
 from ..fuel.mixture import Mixture
 from ..utils import Units, types
 from .distillation import greenfield
@@ -33,6 +34,8 @@ REQUIRED_COLUMNS = (
     "Option",
 )
 
+_TABLE_COLUMNS = ("Property", "Units", "Temperature (C)", "Min", "Max", "Value")
+
 # Property name: (Mixture method, whether the method takes a temperature)
 MIXTURE_PROPERTIES: dict[str, tuple[str, bool]] = {
     "Density": ("rho", True),
@@ -46,15 +49,49 @@ MIXTURE_PROPERTIES: dict[str, tuple[str, bool]] = {
     "Naphthalenes": ("naphthalenes", False),
 }
 
+
+class _UnavailableEstimateError(Exception):
+    """An estimate is not available for a fuel."""
+
+
+def _recovered_temperature(
+    d86: greenfield.D86Result, fraction: float
+) -> types.Quantity0D:
+    """Get the D86 temperature at a recovered volume fraction.
+
+    Args:
+        d86: Distillation result of the fuel.
+        fraction: Recovered volume fraction.
+
+    Returns:
+        D86 temperature at the recovered volume fraction.
+
+    Raises:
+        _UnavailableEstimateError: If the simulation stopped before recovering
+            the fraction.
+    """
+    recovered = float(np.max(d86.volume_recovered.to("dimensionless").magnitude))
+    if recovered < fraction:
+        raise _UnavailableEstimateError(
+            f"The simulated distillation recovered {recovered:.1%}, "
+            f"less than {fraction:.0%}."
+        )
+    return d86.temperature_at(fraction)
+
+
 DISTILLATION_PROPERTIES: dict[
     str, Callable[[greenfield.D86Result], types.Quantity0D]
 ] = {
-    "Dist. T10": lambda d86: d86.temperature_at(0.10),
-    "Dist. T50": lambda d86: d86.temperature_at(0.50),
-    "Dist. T90": lambda d86: d86.temperature_at(0.90),
+    "Dist. T10": lambda d86: _recovered_temperature(d86, 0.10),
+    "Dist. T50": lambda d86: _recovered_temperature(d86, 0.50),
+    "Dist. T90": lambda d86: _recovered_temperature(d86, 0.90),
     "Dist. FBP": lambda d86: d86.T_vapor.to("K").max(),
-    "Dist. T50 - T10": lambda d86: d86.temperature_at(0.50) - d86.temperature_at(0.10),
-    "Dist. T90 - T10": lambda d86: d86.temperature_at(0.90) - d86.temperature_at(0.10),
+    "Dist. T50 - T10": lambda d86: (
+        _recovered_temperature(d86, 0.50) - _recovered_temperature(d86, 0.10)
+    ),
+    "Dist. T90 - T10": lambda d86: (
+        _recovered_temperature(d86, 0.90) - _recovered_temperature(d86, 0.10)
+    ),
 }
 
 # Lower-case option key: canonical key accepted by `evaluate_specification`
@@ -106,14 +143,25 @@ class Specification:
 
 
 @dataclass(frozen=True)
+class _Limits:
+    """Limits of one entry of a requirement, in the units of the requirement."""
+
+    minimum: float | None
+    maximum: float | None
+    value: float | None
+    temperature: types.Quantity0D | None
+
+    @property
+    def bounded(self) -> bool:
+        """Whether the entry has a lower or upper limit."""
+        return self.minimum is not None or self.maximum is not None
+
+
+@dataclass(frozen=True)
 class _Row:
     """Evaluated entry of a requirement for one fuel."""
 
     predicted: float
-    minimum: float | None
-    maximum: float | None
-    value: float | None
-    temperature: float | None
     status: str | None
 
 
@@ -133,8 +181,8 @@ def load_specification(
 ) -> Specification:
     """Load a fuel specification.
 
-    A specification file that is missing columns or has unknown properties raises
-    a `ValueError`.
+    A malformed specification file, for example one with missing columns or
+    unknown properties, raises a `ValueError`.
 
     Args:
         specification: Name of a built-in specification, path to a specification
@@ -169,15 +217,19 @@ def evaluate_specification(
     """Estimate the specification properties of one or more fuels.
 
     Each property uses the default correlation of the `Fuel` class unless
-    `options` overrides it. Requirements that do not apply to a fuel, because
-    an alternative option applies instead, are left blank for that fuel.
+    `options` overrides it. The options of each group are evaluated in order
+    until one passes, so a fuel's later options are only estimated when needed.
+    Requirements that do not apply to a fuel, because another option of their
+    group applies instead, are left blank for that fuel.
 
     Args:
-        fuels: Fuel or fuels to evaluate. Fuel names must be unique.
+        fuels: Fuel or fuels to evaluate. Fuel names must be unique and must not
+            collide with the output columns.
         specification: Name of a built-in specification, path to a specification
             CSV file, or a `Specification`.
         options: Correlation options by property name, for example
-            `{"Viscosity": {"method": "Gani"}, "Distillation": {"max_time_step": 0.5}}`.
+            `{"Viscosity": {"correlation": "Dutt"},
+            "Distillation": {"max_time_step": Units.Quantity(0.5, "s")}}`.
             Keys are case-insensitive. Use "Distillation" for the D86 distillation
             simulation options. Options are the keyword arguments of the
             corresponding `Mixture` method or `greenfield.distill`.
@@ -186,11 +238,14 @@ def evaluate_specification(
         Table with one row per requirement entry. The "Property", "Units",
         "Temperature (C)", "Min", "Max", and "Value" columns hold the limits, and
         each fuel has a column with its estimate and a "<fuel> Status" column with
-        "PASS" or "FAIL".
+        "PASS" or "FAIL". An estimate that is unavailable for a fuel, because
+        reference data are missing or the simulated distillation stopped before
+        the recovered volume, is NaN with the status "N/A".
 
     Raises:
-        ValueError: If no fuels are given, fuel names repeat, or `options` contains
-            an unknown key or option.
+        ValueError: If no fuels are given, fuel names repeat or collide with the
+            output columns, a requirement is malformed, or `options` contains an
+            unknown key or option.
     """
     fuel_list = [fuels] if not isinstance(fuels, Sequence) else list(fuels)
     if not fuel_list:
@@ -198,22 +253,22 @@ def evaluate_specification(
     names = [fuel.name for fuel in fuel_list]
     if len(set(names)) != len(names):
         raise ValueError(f"Fuel names must be unique, got {names}.")
+    columns = [*_TABLE_COLUMNS, *names, *(f"{name} Status" for name in names)]
+    collisions = sorted({column for column in columns if columns.count(column) > 1})
+    if collisions:
+        raise ValueError(f"Fuel names collide with the output columns {collisions}.")
 
     spec = load_specification(specification)
+    for requirement in spec.requirements.values():
+        _validate_requirement(requirement)
     normalized = _normalize_options(options)
+    limits = {name: _limits(req) for name, req in spec.requirements.items()}
 
-    evaluated: dict[str, tuple[dict[str, list[_Row]], set[str]]] = {}
-    for fuel in fuel_list:
-        predictors = _predictors(fuel, normalized)
-        results = {
-            requirement.name: _evaluate(
-                requirement, predictors[requirement.property_name]
-            )
-            for requirement in spec.requirements.values()
-        }
-        evaluated[fuel.name] = (results, _inapplicable(results, spec.either_or))
-
-    return _table(spec, evaluated)
+    evaluated = {
+        fuel.name: _evaluate_fuel(spec, limits, _predictors(fuel, normalized))
+        for fuel in fuel_list
+    }
+    return _table(spec, limits, evaluated)
 
 
 def _read_specification(path: Path) -> Specification:
@@ -226,12 +281,17 @@ def _read_specification(path: Path) -> Specification:
         The specification read from the file.
 
     Raises:
-        ValueError: If the file is missing columns or has unknown properties.
+        ValueError: If the file is missing columns, a row is missing its property,
+            or a requirement is malformed.
     """
     df = pd.read_csv(path, dtype={"Option": str})
     missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
     if missing:
         raise ValueError(f"Specification {path} is missing columns: {missing}.")
+    # Line numbers of the file: the header is line 1
+    blank = [index + 2 for index in df.index[df["Property"].isna()]]
+    if blank:
+        raise ValueError(f"Specification {path} lines {blank} are missing Property.")
 
     df["Requirement"] = [
         prop if pd.isna(option) else f"{prop} ({option})"
@@ -240,8 +300,18 @@ def _read_specification(path: Path) -> Specification:
     requirements: dict[str, Requirement] = {}
     for name, rows in df.groupby("Requirement", sort=False):
         property_name = str(rows["Property"].iloc[0])
-        if property_name not in _KNOWN_PROPERTIES:
-            raise ValueError(f"Unknown property {property_name!r} in {path}.")
+        for column in ("Units", "Temp_Units"):
+            values = rows[column].dropna().unique().tolist()
+            if len(values) > 1:
+                raise ValueError(
+                    f"Requirement {name!r} in {path} has inconsistent {column} "
+                    f"{values}."
+                )
+        if rows["Group"].nunique(dropna=False) > 1:
+            raise ValueError(
+                f"Requirement {name!r} in {path} belongs to more than one group; "
+                "use a unique Option for each group."
+            )
         units = str(rows["Units"].iloc[0])
         limits: dict[str, types.Quantity1D] = {}
         for column, key in (
@@ -256,7 +326,7 @@ def _read_specification(path: Path) -> Specification:
                 rows["Temp"].tolist(), str(rows["Temp_Units"].iloc[0])
             )
         requirement = Requirement(str(name), property_name, units, **limits)
-        _entry_count(requirement)
+        _validate_requirement(requirement, f" in {path}")
         requirements[str(name)] = requirement
 
     return Specification(path.stem, requirements, _either_or(df))
@@ -314,6 +384,35 @@ def _entry_count(requirement: Requirement) -> int:
     return counts.pop() if counts else 1
 
 
+def _validate_requirement(requirement: Requirement, where: str = "") -> None:
+    """Check that a requirement can be evaluated.
+
+    Args:
+        requirement: Requirement to check.
+        where: Location of the requirement for the error messages, such as
+            " in spec.csv".
+
+    Raises:
+        ValueError: If the property is unknown, the limits have different numbers
+            of entries, or a temperature-dependent entry has no finite temperature.
+    """
+    if requirement.property_name not in _KNOWN_PROPERTIES:
+        raise ValueError(
+            f"Unknown property {requirement.property_name!r} of requirement "
+            f"{requirement.name!r}{where}."
+        )
+    _entry_count(requirement)
+    if not MIXTURE_PROPERTIES.get(requirement.property_name, ("", False))[1]:
+        return
+    for limits in _limits(requirement):
+        temp = limits.temperature
+        if temp is None or not np.isfinite(temp.magnitude):
+            raise ValueError(
+                f"Requirement {requirement.name!r}{where} needs a finite "
+                "temperature for every entry."
+            )
+
+
 def _entry(quantity: types.Quantity1D | None, index: int) -> types.Quantity0D | None:
     """Select one entry of a limit.
 
@@ -322,14 +421,14 @@ def _entry(quantity: types.Quantity1D | None, index: int) -> types.Quantity0D | 
         index: Entry to select; scalar limits return their only value.
 
     Returns:
-        The selected entry, or None if the limit is not given.
+        The selected entry, or None if the limit is not given or the entry is
+        blank (NaN).
     """
     if quantity is None:
         return None
     values = np.atleast_1d(quantity.magnitude)
-    return Units.Quantity(
-        float(values[index if values.size > 1 else 0]), quantity.units
-    )
+    value = float(values[index if values.size > 1 else 0])
+    return None if np.isnan(value) else Units.Quantity(value, quantity.units)
 
 
 def _magnitude(quantity: types.Quantity0D | None, units: str) -> float | None:
@@ -345,70 +444,147 @@ def _magnitude(quantity: types.Quantity0D | None, units: str) -> float | None:
     return None if quantity is None else float(quantity.to(units).magnitude)
 
 
-def _evaluate(requirement: Requirement, predict: Predictor) -> list[_Row]:
+def _limits(requirement: Requirement) -> list[_Limits]:
+    """Get the limits of each entry of a requirement.
+
+    Args:
+        requirement: Requirement to get the limits of.
+
+    Returns:
+        Limits of each entry, in the units of the requirement.
+    """
+    units = requirement.units
+    return [
+        _Limits(
+            _magnitude(_entry(requirement.min_value, index), units),
+            _magnitude(_entry(requirement.max_value, index), units),
+            _magnitude(_entry(requirement.value, index), units),
+            _entry(requirement.at_temperature, index),
+        )
+        for index in range(_entry_count(requirement))
+    ]
+
+
+def _evaluate(
+    requirement: Requirement, limits: Sequence[_Limits], predict: Predictor
+) -> list[_Row]:
     """Estimate each entry of a requirement and check the limits.
 
     Args:
         requirement: Requirement to evaluate.
+        limits: Limits of each entry of the requirement.
         predict: Predictor of the requirement's property at a temperature.
 
     Returns:
-        One evaluated row per entry of the requirement.
+        One evaluated row per entry of the requirement. Unavailable estimates are
+        NaN with the status "N/A".
     """
     rows = []
-    for index in range(_entry_count(requirement)):
-        minimum = _magnitude(_entry(requirement.min_value, index), requirement.units)
-        maximum = _magnitude(_entry(requirement.max_value, index), requirement.units)
-        value = _magnitude(_entry(requirement.value, index), requirement.units)
-        temp = _entry(requirement.at_temperature, index)
-        predicted = float(
-            np.squeeze(
-                predict(None if temp is None else temp.to("K"))
-                .to(requirement.units)
-                .magnitude
-            )
-        )
+    for entry in limits:
+        temp = entry.temperature
+        try:
+            estimate = predict(None if temp is None else temp.to("K"))
+        except (MissingReferenceError, _UnavailableEstimateError):
+            rows.append(_Row(np.nan, "N/A"))
+            continue
+        predicted = float(np.squeeze(estimate.to(requirement.units).magnitude))
         status = None
-        if minimum is not None or maximum is not None:
-            passed = (minimum is None or predicted >= minimum) and (
-                maximum is None or predicted <= maximum
+        if entry.bounded:
+            passed = (entry.minimum is None or predicted >= entry.minimum) and (
+                entry.maximum is None or predicted <= entry.maximum
             )
             status = "PASS" if passed else "FAIL"
-        temperature = None if temp is None else float(temp.to("celsius").magnitude)
-        rows.append(_Row(predicted, minimum, maximum, value, temperature, status))
+        rows.append(_Row(predicted, status))
     return rows
 
 
+def _evaluate_fuel(
+    spec: Specification,
+    limits: Mapping[str, Sequence[_Limits]],
+    predictors: Mapping[str, Predictor],
+) -> dict[str, list[_Row]]:
+    """Evaluate the requirements that apply to a fuel.
+
+    Each requirement is estimated at most once, and only when needed: the
+    options of each group are checked in order until one passes.
+
+    Args:
+        spec: Specification to evaluate.
+        limits: Limits of each entry, by requirement name.
+        predictors: Predictors of the fuel, by property name.
+
+    Returns:
+        Evaluated rows of each requirement that applies to the fuel, in the order
+        of the specification.
+    """
+    cache: dict[str, list[_Row]] = {}
+
+    def rows(name: str) -> list[_Row]:
+        """Evaluate a requirement once.
+
+        Args:
+            name: Name of the requirement.
+
+        Returns:
+            Evaluated rows of the requirement.
+        """
+        if name not in cache:
+            requirement = spec.requirements[name]
+            cache[name] = _evaluate(
+                requirement, limits[name], predictors[requirement.property_name]
+            )
+        return cache[name]
+
+    def passes(name: str) -> bool:
+        """Check whether every bounded entry of a requirement passes.
+
+        Args:
+            name: Name of the requirement.
+
+        Returns:
+            Whether the requirement passes; unavailable estimates do not pass.
+        """
+        return all(
+            row.status == "PASS" or not entry.bounded
+            for row, entry in zip(rows(name), limits[name], strict=True)
+        )
+
+    inapplicable = _inapplicable(passes, spec.either_or)
+    return {name: rows(name) for name in spec.requirements if name not in inapplicable}
+
+
 def _inapplicable(
-    results: Mapping[str, list[_Row]],
+    passes: Callable[[str], bool],
     either_or: Mapping[str, tuple[tuple[str, ...], ...]],
 ) -> set[str]:
     """Find the requirements that do not apply to a fuel.
 
     Args:
-        results: Evaluated rows of each requirement for the fuel.
+        passes: Function that checks whether a requirement passes for the fuel.
         either_or: Alternative options of each group.
 
     Returns:
-        Names of the requirements replaced by another option of their group.
+        Names of the requirements of rejected options that are not part of a
+        selected option.
     """
-    inapplicable: set[str] = set()
+    selected: set[str] = set()
+    rejected: set[str] = set()
     for options in either_or.values():
+        if not options:
+            continue
         chosen = next(
             (
                 i
                 for i, option in enumerate(options)
-                if all(
-                    row.status != "FAIL" for name in option for row in results[name]
-                )
+                if all(passes(name) for name in option)
             ),
             0,
         )
-        if options:
-            inapplicable.update(
-                name for i, names in enumerate(options) if i != chosen for name in names
-            )
-    return inapplicable
+        selected.update(options[chosen])
+        rejected.update(
+            name for i, names in enumerate(options) if i != chosen for name in names
+        )
+    return rejected - selected
 
 
 def _normalize_options(
@@ -474,7 +650,7 @@ def _keyword_names(function: Callable[..., Any]) -> set[str]:
         if parameter.kind
         in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
     }
-    return names - {"self", "fuel", "Yi", "yi", "temp", "apparatus"}
+    return names - {"self", "fuel", "Yi", "yi", "temp"}
 
 
 def _predictors(
@@ -552,52 +728,46 @@ def _distillation_predictor(
 
 def _table(
     spec: Specification,
-    evaluated: Mapping[str, tuple[dict[str, list[_Row]], set[str]]],
+    limits: Mapping[str, Sequence[_Limits]],
+    evaluated: Mapping[str, Mapping[str, list[_Row]]],
 ) -> pd.DataFrame:
     """Assemble the evaluated requirements into a table.
 
     Args:
         spec: Specification that was evaluated.
-        evaluated: Evaluated rows and inapplicable requirements by fuel name.
+        limits: Limits of each entry, by requirement name.
+        evaluated: Evaluated rows of the applicable requirements, by fuel name.
 
     Returns:
         Table of the requirements, one row per entry.
     """
-    columns: dict[str, list[Any]] = {
-        "Property": [],
-        "Units": [],
-        "Temperature (C)": [],
-        "Min": [],
-        "Max": [],
-        "Value": [],
-    }
+    columns: dict[str, list[Any]] = {column: [] for column in _TABLE_COLUMNS}
     for fuel_name in evaluated:
         columns[fuel_name] = []
         columns[f"{fuel_name} Status"] = []
 
-    first_results = next(iter(evaluated.values()))[0]
-    for requirement in spec.requirements.values():
-        if all(
-            requirement.name in inapplicable for _, inapplicable in evaluated.values()
-        ):
+    for name, requirement in spec.requirements.items():
+        if all(name not in results for results in evaluated.values()):
             continue
         units = f"{Units.Unit(requirement.units):~P}"
-        for index in range(_entry_count(requirement)):
-            reference = first_results[requirement.name][index]
-            columns["Property"].append(requirement.name)
+        for index, entry in enumerate(limits[name]):
+            temp = entry.temperature
+            columns["Property"].append(name)
             columns["Units"].append(units)
-            columns["Temperature (C)"].append(_nan(reference.temperature))
-            columns["Min"].append(_nan(reference.minimum))
-            columns["Max"].append(_nan(reference.maximum))
-            columns["Value"].append(_nan(reference.value))
-            for fuel_name, (results, inapplicable) in evaluated.items():
-                if requirement.name in inapplicable:
-                    columns[fuel_name].append(np.nan)
-                    columns[f"{fuel_name} Status"].append(None)
-                else:
-                    row = results[requirement.name][index]
+            columns["Temperature (C)"].append(
+                np.nan if temp is None else float(temp.to("celsius").magnitude)
+            )
+            columns["Min"].append(_nan(entry.minimum))
+            columns["Max"].append(_nan(entry.maximum))
+            columns["Value"].append(_nan(entry.value))
+            for fuel_name, results in evaluated.items():
+                if name in results:
+                    row = results[name][index]
                     columns[fuel_name].append(row.predicted)
                     columns[f"{fuel_name} Status"].append(row.status)
+                else:
+                    columns[fuel_name].append(np.nan)
+                    columns[f"{fuel_name} Status"].append(None)
     return pd.DataFrame(columns)
 
 

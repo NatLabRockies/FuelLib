@@ -29,9 +29,12 @@ the specification limits:
       Dist. T50 - T10     37.84  15.00      -      -                -   Δ°C   PASS
       Dist. T90 - T10     79.60  40.00      -      -                -   Δ°C   PASS
 
-Smoke Point (2) and its Naphthalenes limit replace Smoke Point (1) when the
-smoke point is below 25 mm: the fuel then needs at least 18 mm and at most
-3.0 vol% naphthalenes. The distillation rows come from the
+Smoke Point (1) applies when the smoke point is at least 25 mm. Otherwise,
+Smoke Point (2) and its Naphthalenes limit apply when the smoke point is at least
+18 mm and the naphthalenes are at most 3.0 vol%. If neither option passes, the
+table shows Smoke Point (1) as FAIL. An estimate that is not available for a fuel,
+for example without the reference data of its components, is shown as ``-`` with
+the status N/A. The distillation rows come from the
 simulated D86 test (see :doc:`simulation_distillation`), which takes 30-60 seconds
 per fuel.
 
