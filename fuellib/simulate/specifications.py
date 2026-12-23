@@ -303,7 +303,13 @@ def _read_specification(path: Path) -> Specification:
         ValueError: If the file is missing columns, a row is missing its property,
             a row has only one of Group and Option, or a requirement is malformed.
     """
-    df = pd.read_csv(path, dtype={"Group": str, "Option": str})
+    def optional_label(value: str) -> str | None:
+        """Keep literal labels and treat empty fields as missing."""
+        return value or None
+
+    df = pd.read_csv(
+        path, converters={"Group": optional_label, "Option": optional_label}
+    )
     missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
     if missing:
         raise ValueError(f"Specification {path} is missing columns: {missing}.")
