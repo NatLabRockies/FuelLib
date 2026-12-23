@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import numpy as np
 import pandas as pd
 
-from fuellib.cli.simulate import _without_distillation
+from fuellib.cli.simulate.specs import _without_distillation
 from fuellib.fuel.components import MissingReferenceError
 from fuellib.simulate.specifications import (
     Requirement,

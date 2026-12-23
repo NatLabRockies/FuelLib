@@ -1,156 +1,34 @@
-"""Command-line simulations of fuel tests."""
+"""The ``fl simulate specs`` command: estimate fuel specification properties."""
 
 import argparse
-from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib.figure import Figure
 
-from fuellib.fuel import Fuel
 from fuellib.simulate.specifications import (
     DISTILLATION_PROPERTIES,
     Specification,
     evaluate_specification,
     load_specification,
 )
-from fuellib.utils import plotting
 
-from . import _arguments
-
-
-def _d86_greenfield(fuels: list[Fuel], air_cstr: bool) -> Figure:
-    """Simulate the ASTM D86 distillation curve with the Greenfield et al. model.
-
-    Args:
-        fuels: Fuel objects, overlaid on the same axes with the colors, symbols
-            and legend labels of ``fl plot props``, with their measured D86 curves
-            if available.
-        air_cstr: Whether to include the air-filled CSTR in the simulation.
-
-    Returns:
-        Figure with the D86 curves.
-    """
-    return plotting.plot_distillation(fuels, air_cstr=air_cstr)
+from .. import _arguments
+from . import _fuels
 
 
-DISTILLATION_MODELS: dict[str, Callable[[list[Fuel], bool], Figure]] = {
-    "greenfield": _d86_greenfield,
-}
-"""Distillation curve models available from the command line, by name."""
-
-
-def add_parser(commands: "argparse._SubParsersAction") -> None:
-    """Add the ``simulate`` command and its subcommands.
+def add_parser(tests: "argparse._SubParsersAction") -> None:
+    """Add the ``simulate specs`` command.
 
     Args:
-        commands: Subparsers action of the ``fl`` command.
+        tests: Subparsers action of the ``simulate`` command.
     """
-    description = "Simulate a fuel test and plot the results."
-    simulate = commands.add_parser(
-        "simulate", help=description, description=description
-    )
-    tests = simulate.add_subparsers(dest="test", metavar="TEST", required=True)
-    _add_distillation_parser(tests)
-    _add_specs_parser(tests)
-
-
-def _fuel_arguments() -> list[argparse.ArgumentParser]:
-    """Create the parent parsers of the arguments that select the fuels.
-
-    Returns:
-        Parsers to pass as the parents of a subcommand parser.
-    """
-    return [
-        _arguments.fuel_names(),
-        _arguments.fuel_data_dir(),
-        _arguments.use_ref_props(),
-    ]
-
-
-def _load_fuels(args: argparse.Namespace) -> list[Fuel]:
-    """Load the fuels selected on the command line.
-
-    Args:
-        args: Parsed arguments with the fuel names and options.
-
-    Returns:
-        Fuel objects, in the order given.
-    """
-    return [
-        Fuel(
-            name,
-            data_dir=args.fuel_data_dir,
-            use_ref_props=args.use_ref_props,
-        )
-        for name in args.fuel_names
-    ]
-
-
-# simulate distillation
-
-
-def _add_distillation_parser(tests: "argparse._SubParsersAction") -> None:
-    """Add the ``simulate distillation`` command."""
-    description = "Simulate the ASTM D86 distillation curve of fuels."
-    parser = tests.add_parser(
-        "distillation",
-        help=description,
-        description=description,
-        parents=_fuel_arguments(),
-    )
-    parser.add_argument(
-        "--model",
-        default="greenfield",
-        type=str.casefold,
-        choices=DISTILLATION_MODELS,
-        help="Distillation curve model (default: greenfield).",
-    )
-    parser.add_argument(
-        "--air-cstr",
-        dest="air_cstr",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Include the air-filled CSTR in the distillation model (default: True).",
-    )
-    parser.add_argument(
-        "-o",
-        "--output",
-        default=None,
-        type=Path,
-        metavar="FILE",
-        help="File to export the plot to (default: show the plot).",
-    )
-    parser.set_defaults(func=_distillation)
-
-
-def _distillation(args: argparse.Namespace) -> None:
-    """Simulate the distillation curves of fuels and export or show the plot."""
-    fuels = _load_fuels(args)
-    fig = DISTILLATION_MODELS[args.model](fuels, args.air_cstr)
-
-    if args.output is None:
-        plt.show()
-    else:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(args.output, dpi=300, bbox_inches="tight")
-        print(f"Plot saved to {args.output}")
-    plt.close(fig)
-
-
-# simulate specs
-
-
-def _add_specs_parser(tests: "argparse._SubParsersAction") -> None:
-    """Add the ``simulate specs`` command."""
     description = "Estimate the fuel specification properties of fuels."
     parser = tests.add_parser(
         "specs",
         help=description,
         description=description,
-        parents=_fuel_arguments(),
+        parents=_fuels.parents(),
     )
     parser.add_argument(
         "-s",
@@ -193,12 +71,12 @@ def _add_specs_parser(tests: "argparse._SubParsersAction") -> None:
         metavar="FILE",
         help="CSV file to export the estimates of all fuels to (default: none).",
     )
-    parser.set_defaults(func=_specs)
+    parser.set_defaults(func=_run)
 
 
-def _specs(args: argparse.Namespace) -> None:
+def _run(args: argparse.Namespace) -> None:
     """Estimate the specification properties of fuels, print them, and export them."""
-    fuels = _load_fuels(args)
+    fuels = _fuels.load(args)
     specification = load_specification(args.specification)
     if args.distillation:
         print(

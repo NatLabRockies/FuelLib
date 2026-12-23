@@ -11,6 +11,7 @@ release workflow to parse release entries in this file.
 - **Breaking:** the long options of `fl simulate distillation` are renamed from `--fuel_names` and `--fuel_data_dir` to `--fuel-names` and `--fuel-data-dir`, consistent with the other `fl` commands. The short options `-f` and `-dir` are unchanged.
 - **Breaking:** `-r/--use-ref-props` of `fl simulate distillation` takes a `true` or `false` value (default: `true`) instead of the `--use-ref-props`/`--no-use-ref-props` flags.
 - The fuel selection arguments (`-f/--fuel-name`, `-f/--fuel-names`, `-dir/--fuel-data-dir`, and `-r/--use-ref-props`) are defined once in `fuellib.cli._arguments` and shared by the `fl` subcommands as parent parsers.
+- `fuellib.cli.simulate` is a package with one module per subcommand: `distillation` (`fl simulate distillation`) and `specs` (`fl simulate specs`).
 
 ### Added
 - `fuellib.simulate.specifications` estimates fuel specification properties, such as ASTM D7566, for one or more fuels with the default correlations of the `Fuel` class:
