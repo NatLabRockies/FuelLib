@@ -16,7 +16,7 @@ not determine whether a fuel meets the full standard:
              Property  Estimate    Min    Max  Value  Temperature (C) Units Status
               Density    798.64 775.00 840.00      -            15.00 kg/m³   PASS
           Flash Point     52.66  38.00      -      -                -    °C   PASS
-       Freezing Point    -64.56      - -40.00      -                -    °C   PASS
+       Freezing Point    -64.58      - -40.00      -                -    °C   PASS
             Viscosity      4.50      -   8.00      -           -20.00 mm²/s   PASS
             Viscosity      7.62      -  12.00      -           -40.00 mm²/s   PASS
                   YSI    129.49      -      - 129.49                -            -
