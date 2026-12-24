@@ -618,7 +618,7 @@ of Boehm et al.\ :footcite:p:`boehm_blend_2022`, equation 21. For each compound 
 :math:`X_j`, the candidate freeze temperature :math:`T_j` solves
 
 .. math::
-   T_j \Big[\Delta S_{\textit{fus},j} + X_j \Delta\tilde{C}_{p,j} \ln\frac{T_j}{T_{m,j}}
+   T_j \Big[\Delta S_{\textit{fus},j} + X_j \Delta\tilde{C}_{p,j} \ln\frac{T_{m,j}}{T_j}
    + \alpha \, \Delta S_{\textit{mix},j}\Big]
    = \Delta H_{\textit{fus},j} + X_j \Delta\tilde{C}_{p,j} (T_{m,j} - T_j),
 
@@ -627,7 +627,8 @@ where
 .. math::
    \Delta S_{\textit{mix},j} &= -\frac{R}{X_j}\big[(1 - X_j)\ln(1 - X_j) + X_j \ln X_j\big], \\
    \Delta H_{\textit{fus},j} &= T_{m,j} \, \Delta S_{\textit{fus},j}, \\
-   \Delta\tilde{C}_{p,j} &= -0.35 \, \tilde{C}_{p,\textit{stp},j},
+   \Delta\tilde{C}_{p,j} &= \tilde{C}_{p,\textit{sol},j} - \tilde{C}_{p,\textit{liq},j}
+   \approx -0.35 \, \tilde{C}_{p,\textit{stp},j},
 
 :math:`T_{m,j}` is the melting point from :attr:`~fuellib.fuel.components.Components.tm` (a reference value
 when available, otherwise the Constantinou-Gani prediction; see :ref:`sec-reference-properties`),

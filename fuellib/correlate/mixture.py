@@ -498,10 +498,10 @@ def freeze_point_boehm(
         temp_safe = np.maximum(temp, 1.0)
         lhs = temp_safe * (
             ds_fus_mag
-            + xi_safe * dcp_mag * np.log(temp_safe / tm_mag)
+            + xi_safe * dcp_mag * np.log(tm_mag / temp_safe)
             + alpha * ds_mix_mag
         )
-        rhs = dh_fus_mag + xi_safe * dcp_mag * (temp_safe - tm_mag)
+        rhs = dh_fus_mag + xi_safe * dcp_mag * (tm_mag - temp_safe)
         return lhs - rhs
 
     sol = root(residual, tm_mag)
