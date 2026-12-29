@@ -7,6 +7,9 @@ release workflow to parse release entries in this file.
 
 ## [Unreleased]
 
+### Fixed
+- `correlate.mixture.freeze_point_boehm` uses the orientation of Boehm et al. (2022), equation 21, for the heat-capacity terms, `(Tm - T)` and `ln(Tm / T)`, consistent with the solid-minus-liquid heat-capacity difference `dCp = -0.35 * Cp_liq`. The previous orientation reversed the sign of the heat-capacity correction, which raised mixture freeze points by up to about 0.3 K for the tested fuels ([#143](https://github.com/NatLabRockies/FuelLib/issues/143)).
+
 ## [4.0.2] - 2026-11-23
 
 ### Changed
