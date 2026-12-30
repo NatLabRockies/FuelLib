@@ -200,6 +200,16 @@ New contributions are always welcome! To contribute:
 6. Update the CHANGELOG (under `[UNRELEASED]`) with detailed descriptions of the contributions.
 7. Open a Pull Request (PR) from your fork to the main FuelLib repository
 
+Keep each PR small enough to review easily: one logical change per PR, with unrelated
+fixes, renames, and reformatting in their own PRs. Split larger work into stacked PRs,
+where each one builds on the one before it:
+
+- Create the branch for PR B from the branch for PR A, and start the description of B with
+  "Depends on #A". Until A is merged, B also shows the commits of A, so keep B as a draft.
+- PRs are squash-merged, so after A is merged, move B onto the new ``main`` with
+  ``git rebase --onto upstream/main <branch-A> <branch-B>``, where ``upstream`` is the main
+  FuelLib repository.
+
 Building and Viewing Documentation Locally
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
