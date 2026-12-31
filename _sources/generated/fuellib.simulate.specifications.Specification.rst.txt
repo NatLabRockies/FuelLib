@@ -1,0 +1,30 @@
+Specification
+=============
+
+.. currentmodule:: fuellib.simulate.specifications
+
+.. autoclass:: Specification
+   :members:
+   :show-inheritance:
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~Specification.name
+      ~Specification.requirements
+      ~Specification.either_or
+   
+   
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+   
+   

@@ -1,0 +1,27 @@
+specifications
+==============
+
+Module ``fuellib.simulate.specifications``
+
+.. automodule:: fuellib.simulate.specifications
+   :no-members:
+
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+      :toctree:
+   
+      Requirement
+      Specification
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+      :toctree:
+      :nosignatures:
+   
+      available_specifications
+      evaluate_specification
+      load_specification
+   

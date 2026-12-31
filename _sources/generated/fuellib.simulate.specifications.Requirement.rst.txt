@@ -1,0 +1,34 @@
+Requirement
+===========
+
+.. currentmodule:: fuellib.simulate.specifications
+
+.. autoclass:: Requirement
+   :members:
+   :show-inheritance:
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~Requirement.at_temperature
+      ~Requirement.max_value
+      ~Requirement.min_value
+      ~Requirement.value
+      ~Requirement.name
+      ~Requirement.property_name
+      ~Requirement.units
+   
+   
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+   
+   

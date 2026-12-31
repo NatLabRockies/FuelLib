@@ -1,0 +1,6 @@
+available\_specifications
+=========================
+
+.. currentmodule:: fuellib.simulate.specifications
+
+.. autofunction:: available_specifications
