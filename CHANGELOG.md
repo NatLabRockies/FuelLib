@@ -11,9 +11,13 @@ release workflow to parse release entries in this file.
 - Instructions for coding agents in `AGENTS.md`, which `CLAUDE.md` and `.github/copilot-instructions.md` point to.
 - The contributing guide asks for one logical change per pull request and describes stacked pull requests.
 
+### Changed
+- The plotting functions moved from `fuellib.utils.plotting` to `fuellib.plotting`, above the `fuel` and `simulate` layers they use. `fl.plotting` is unchanged ([#155](https://github.com/NatLabRockies/FuelLib/issues/155)).
+
 ### Fixed
+- `lint-imports` passes, and its "Module layering" contract includes `fuellib.plotting` and `fuellib.simulate` ([#155](https://github.com/NatLabRockies/FuelLib/issues/155)).
 - `correlate.mixture.freeze_point_boehm` uses the orientation of Boehm et al. (2022), equation 21, for the heat-capacity terms, `(Tm - T)` and `ln(Tm / T)`, consistent with the solid-minus-liquid heat-capacity difference `dCp = -0.35 * Cp_liq`. The previous orientation reversed the sign of the heat-capacity correction, which raised mixture freeze points by up to about 0.3 K for the tested fuels ([#143](https://github.com/NatLabRockies/FuelLib/issues/143)).
-- The contributing guide states that `lint-imports` is part of the pre-commit suite and how to skip it while it fails ([#155](https://github.com/NatLabRockies/FuelLib/issues/155)), and the current coverage threshold (45).
+- The contributing guide states the current coverage threshold (45).
 
 ## [4.0.2] - 2026-11-23
 

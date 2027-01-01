@@ -105,6 +105,8 @@ type = "layers"
 layers = [
     "fuellib.cli", # Not importable by any modules
     "fuellib.exporters",
+    "fuellib.plotting",
+    "fuellib.simulate",
     "fuellib.fuel",
     "fuellib.correlate",
     "fuellib.data",
@@ -112,7 +114,9 @@ layers = [
     "fuellib.rdk",
     "fuellib.utils", # Importable by all modules
 ]
-ignore_imports = [
+ignored_imports = [
+    # D86Result.plot is a shortcut for plotting.plot_d86
+    "fuellib.simulate.distillation.greenfield -> fuellib.plotting",
     "fuellib.utils.utility -> fuellib.correlate",
 ]
 

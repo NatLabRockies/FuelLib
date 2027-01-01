@@ -277,6 +277,7 @@ or use the sidebar, the :ref:`genindex`, and the :ref:`modindex`.
    fuellib.exporters
    fuellib.fuel
    fuellib.gcm
+   fuellib.plotting
    fuellib.rdk
    fuellib.simulate
    fuellib.utils

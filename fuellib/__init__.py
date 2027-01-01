@@ -16,7 +16,7 @@ except ImportError:
 
 # Import fuel class
 # Import submodules for namespacing
-from . import correlate
+from . import correlate, plotting
 
 # Import data locator functions
 from .data._data_locator import (
@@ -27,7 +27,7 @@ from .data._data_locator import (
 )
 from .data._reference_data import DEFAULT_DATA_DIR
 from .fuel import Fuel
-from .utils import Units, color_maps, constants, plotting, utility
+from .utils import Units, color_maps, constants, utility
 
 __all__ = [
     "DEFAULT_DATA_DIR",

@@ -12,10 +12,9 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.optimize import brentq
 
-from ... import constants
 from ...correlate import components, helpers
 from ...gcm import unifac
-from ...utils import Units, plotting, types
+from ...utils import Units, constants, types
 from ...utils.types import quantity_field
 
 if TYPE_CHECKING:
@@ -123,7 +122,7 @@ class D86Result:
         Only the distillation period (recovered volume > 0) is plotted. Pass the
         returned axes to further calls to overlay several curves; each new curve
         takes the next color of ``fl_blue_4`` and the temperature limits cover all
-        curves. See :func:`fuellib.utils.plotting.plot_d86`.
+        curves. See :func:`fuellib.plotting.plot_d86`.
 
         Args:
             ax: Axes to plot on.
@@ -151,6 +150,9 @@ class D86Result:
         Returns:
             Axes containing the plot.
         """
+        # Imported here since the plotting module imports this module
+        from ... import plotting
+
         return plotting.plot_d86(
             self,
             ax,

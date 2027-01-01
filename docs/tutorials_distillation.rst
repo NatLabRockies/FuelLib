@@ -56,7 +56,7 @@ Plotting and comparing curves
 ``D86Result.plot`` plots the D86 temperature against the volume percent recovered.
 Passing the returned axes to the next call overlays the curves, each in the next color
 of the ``fl_blue_4`` colormap (see :mod:`fuellib.utils.color_maps`). The measured D86
-data of a fuel, if available, is returned by :func:`fuellib.utils.plotting.d86_data`
+data of a fuel, if available, is returned by :func:`fuellib.plotting.d86_data`
 and plotted as symbols in the color of the curve.
 
 .. code-block:: python
@@ -74,7 +74,7 @@ and plotted as symbols in the color of the curve.
    )
 
 The simulated curves of several fuels can also be plotted together with their measured
-data using :func:`fuellib.utils.plotting.plot_distillation` or the ``fl simulate distillation``
+data using :func:`fuellib.plotting.plot_distillation` or the ``fl simulate distillation``
 command (see :doc:`tutorials_cli`).
 
 .. figure:: /figures/distillation_posf10325_variants.png

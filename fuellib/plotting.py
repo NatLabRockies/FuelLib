@@ -17,17 +17,15 @@ import pandas as pd
 from matplotlib.colors import Colormap
 from matplotlib.ticker import MultipleLocator
 
-import fuellib as fl
-
-from . import types
-from .color_maps import FL_BLUE_4, FUEL_COLORS, cycle_color
-from .types import Units
+from .data._data_locator import get_fueldata_dir
+from .fuel import Fuel
+from .simulate.distillation import greenfield
+from .utils import Units, types
+from .utils.color_maps import FL_BLUE_4, FUEL_COLORS, cycle_color
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
-
-    from ..simulate.distillation.greenfield import D86Result
 
 # ---------------------------------------------------------------------------------
 # Fuel styles
@@ -206,13 +204,13 @@ def plot_composition(
         plot_title = title
 
     if fuel_data_dir is None:
-        fuel_data_dir = fl.get_fueldata_dir()
+        fuel_data_dir = get_fueldata_dir()
 
     if save and not os.path.exists(output_dir):
         os.makedirs(output_dir)
 
     # Load the fuel
-    fuel = fl.Fuel(fuel_name, data_dir=fuel_data_dir)
+    fuel = Fuel(fuel_name, data_dir=fuel_data_dir)
 
     # Create DataFrame with compound data and carbon numbers from fuel object
     df = pd.DataFrame({
@@ -405,7 +403,7 @@ def _predictions_and_data(
         temperatures in degC, predicted property values, and the units of the
         property values.
     """
-    fuel = fl.Fuel(fuel_name, data_dir=fuel_data_dir)
+    fuel = Fuel(fuel_name, data_dir=fuel_data_dir)
 
     # Try to load experimental data
     temp_data = Units.Quantity([], "celsius")
@@ -524,7 +522,7 @@ def plot_mixture_properties(
         output_dir = os.getcwd()
 
     if fuel_data_dir is None:
-        fuel_data_dir = fl.get_fueldata_dir()
+        fuel_data_dir = get_fueldata_dir()
 
     if save and not os.path.exists(output_dir):
         os.makedirs(output_dir)
@@ -615,7 +613,7 @@ def plot_mixture_properties(
 
 
 def plot_d86(
-    result: "D86Result",
+    result: greenfield.D86Result,
     ax: "Axes | None" = None,
     *,
     label: str | None = None,
@@ -735,7 +733,7 @@ def plot_d86(
     return ax
 
 
-def d86_data(fuel: "fl.Fuel") -> tuple[types.Quantity1D, types.Quantity1D] | None:
+def d86_data(fuel: Fuel) -> tuple[types.Quantity1D, types.Quantity1D] | None:
     """Get the measured D86 curve of a fuel from its properties data.
 
     Distillation rows store the D86 temperature in ``Temp`` and the recovered volume
@@ -761,7 +759,7 @@ def d86_data(fuel: "fl.Fuel") -> tuple[types.Quantity1D, types.Quantity1D] | Non
 
 
 def plot_distillation(
-    fuels: Sequence["fl.Fuel | str"],
+    fuels: Sequence[Fuel | str],
     fuel_data_dir: str | Path | None = None,
     title: str | None = None,
     leg: Sequence[str] | None = None,
@@ -798,11 +796,8 @@ def plot_distillation(
     Returns:
         Figure with the D86 curves.
     """
-    # Imported here since the simulation module imports this module
-    from ..simulate.distillation import greenfield
-
     loaded = [
-        fl.Fuel(fuel, data_dir=fuel_data_dir) if isinstance(fuel, str) else fuel
+        Fuel(fuel, data_dir=fuel_data_dir) if isinstance(fuel, str) else fuel
         for fuel in fuels
     ]
     legend_labels = _resolve_legend_labels([fuel.name for fuel in loaded], leg)
