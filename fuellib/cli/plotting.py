@@ -1,11 +1,11 @@
 """Command-line tools for plotting fuel composition and properties.
 
-The plotting functions are in :mod:`fuellib.utils.plotting`.
+The plotting functions are in :mod:`fuellib.plotting`.
 """
 
 import argparse
 
-from ..utils.plotting import plot_composition, plot_mixture_properties
+from ..plotting import plot_composition, plot_mixture_properties
 from . import _arguments
 
 

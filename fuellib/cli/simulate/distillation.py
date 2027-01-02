@@ -7,8 +7,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
+from fuellib import plotting
 from fuellib.fuel import Fuel
-from fuellib.utils import plotting
 
 from . import _fuels
 

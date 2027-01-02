@@ -17,7 +17,6 @@ Read `docs/contributing.rst` before changing code: it holds the setup, unit, nam
 - Set up: `uv venv && uv pip install -e '.[dev]'`, then prefix commands with `uv run`.
 - One test: `pytest tests/test_fuel.py -k metadata --no-cov`. Without `--no-cov`, a partial run fails the coverage threshold.
 - CI checks: `ruff format --check`, `ruff check`, `ty check`, `codespell`, and `pytest`. Locally, run `git ls-files | xargs codespell`, since plain `codespell` also reads the built docs. The full suite takes over a minute, most of it in `tests/test_exporters.py::test_converge_individual_component`, so run single tests while iterating and the full suite before you finish.
-- `lint-imports` is a pre-commit step that already fails on `main` ([#155](https://github.com/NatLabRockies/FuelLib/issues/155)). Commit with `LEFTHOOK_EXCLUDE=4-imports git commit`, which keeps the other steps, and leave the fix to its own PR.
 
 ## Not obvious from the code
 

@@ -45,10 +45,6 @@ type-checking, and test tasks automatically before each commit. After installing
    lefthook install
 
 You can also run the full pre-commit suite manually with ``lefthook run pre-commit --all-files``.
-Note that the ``import-linter`` module-layering check (``lint-imports``) currently fails, since
-the codebase doesn't fully match the target module layering yet
-(`#155 <https://github.com/NatLabRockies/FuelLib/issues/155>`_). To skip only this step, commit
-with ``LEFTHOOK_EXCLUDE=4-imports git commit``.
 
 Test coverage is currently enforced at a low threshold (``fail_under = 45`` in
 ``pyproject.toml``) while the codebase is migrated; this will be raised over time.
